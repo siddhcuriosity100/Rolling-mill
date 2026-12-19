@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rolling Mill Labor Tracker</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0f1a;color:#e2e8f0;min-height:100vh}
+.header{background:linear-gradient(135deg,#1e293b,#0f172a);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;position:sticky;top:0;z-index:100}
+.header-left{display:flex;align-items:center;gap:16px}
+.logo{width:40px;height:40px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.header h1{font-size:18px;font-weight:600;color:#f8fafc}
+.sub{font-size:12px;color:#64748b}
+.badge{padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.badge.replay{background:#78350f;color:#fcd34d}
+.badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.bar{background:#111827;padding:10px 24px;display:flex;gap:24px;align-items:center;border-bottom:1px solid #1f2937;font-size:13px;flex-wrap:wrap}
+.bar .muted{color:#64748b}
+.btn{background:#334155;border:none;color:#e2e8f0;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer}
+.btn:hover{background:#475569}.btn.on{background:#f59e0b;color:#000;font-weight:600}
+.container{max-width:1800px;margin:0 auto;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.stat{background:linear-gradient(135deg,#1e293b,#0f172a);border:1px solid #334155;border-radius:10px;padding:14px;text-align:center}
+.stat .v{font-size:28px;font-weight:700}.stat .l{font-size:11px;color:#94a3b8;margin-top:2px}
+.green{color:#22c55e}.amber{color:#f59e0b}.blue{color:#3b82f6}.white{color:#f8fafc}.red{color:#ef4444}
+.grid{display:grid;grid-template-columns:1fr 400px;gap:20px}
+@media(max-width:1400px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+.card{background:linear-gradient(135deg,#1e293b,#0f172a);border-radius:12px;overflow:hidden;border:1px solid #334155;margin-bottom:20px}
+.card-h{padding:12px 16px;border-bottom:1px solid #334155;font-weight:600;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card-b{padding:14px}
+.view{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:848/480}
+.view img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.zone-rect{position:absolute;border:1px dashed rgba(148,163,184,.55);background:rgba(148,163,184,.06);pointer-events:none}
+.zone-rect span{position:absolute;top:2px;left:4px;font-size:10px;color:#cbd5e1;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:3px}
+.box{position:absolute;border:2px solid #22c55e;background:rgba(34,197,94,.10);border-radius:3px;pointer-events:none;transition:left .9s linear,top .9s linear,width .9s linear,height .9s linear}
+.box.walking{border-color:#3b82f6;background:rgba(59,130,246,.10)}
+.box.idle{border-color:#f59e0b;background:rgba(245,158,11,.10)}
+.box .lab{position:absolute;bottom:100%;left:-2px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px 3px 0 0;white-space:nowrap;background:#22c55e;color:#000}
+.box.walking .lab{background:#3b82f6;color:#fff}.box.idle .lab{background:#f59e0b;color:#000}
+.box .zn{position:absolute;top:100%;left:-2px;font-size:9px;padding:1px 5px;background:rgba(0,0,0,.75);color:#cbd5e1;border-radius:0 0 3px 3px;white-space:nowrap}
+.view.small .lab,.view.small .zn,.view.small .zone-rect span{display:none}
+.view.small .box{border-width:1.5px}
+.overlay{position:absolute;font-size:11px;background:rgba(0,0,0,.78);padding:6px 10px;border-radius:6px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{border:2px solid transparent;border-radius:10px;padding:6px;background:#111827;cursor:pointer}
+.tile.active{border-color:#f59e0b}
+.tile .t{font-size:11px;margin-top:5px;display:flex;justify-content:space-between;gap:4px}
+.tile .t b{font-weight:600}
+.tile.off{cursor:default;opacity:.65}
+.ph{aspect-ratio:848/480;border-radius:6px;border:1px dashed #475569;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#64748b;padding:8px}
+.scrub{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:12px}
+.scrub input[type=range]{flex:1;accent-color:#f59e0b}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:9px 12px;font-size:11px;color:#94a3b8;border-bottom:1px solid #334155;text-transform:uppercase}
+td{padding:9px 12px;font-size:12px;border-bottom:1px solid #1f2937}
+.pill{display:inline-block;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700}
+.pill.working{background:rgba(34,197,94,.2);color:#4ade80}.pill.walking{background:rgba(59,130,246,.2);color:#60a5fa}
+.pill.idle{background:rgba(245,158,11,.2);color:#fbbf24}.pill.out{background:#1f2937;color:#64748b}
+.mono{font-family:'SF Mono',Monaco,monospace}
+.mini{width:70px;height:5px;background:#334155;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.mini i{display:block;height:100%;background:#22c55e}
+.row{margin-bottom:12px}.row .top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.track{height:6px;background:#334155;border-radius:3px;overflow:hidden}.track i{display:block;height:100%;transition:width .4s}
+.ev{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #1f2937;font-size:12px}
+.ev:last-child{border:none}.ev .tm{width:46px;color:#64748b;font-family:monospace;flex-shrink:0}.ev small{color:#64748b;display:block;font-size:11px}
+.note{font-size:11px;color:#94a3b8;line-height:1.55;background:#111827;border-left:3px solid #f59e0b;padding:10px 12px;border-radius:6px}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="header-left">
+    <div class="logo">🏭</div>
+    <div><h1>Rolling Mill Labor Tracker</h1><div class="sub">Worker activity, zone and time tracking from camera footage</div></div>
+  </div>
+  <div><span class="badge replay"><span class="dot"></span>SAMPLE FOOTAGE REPLAY</span></div>
+</header>
+
+<div class="bar">
+  <span>📅 <span id="date"></span></span>
+  <span>🕐 <span id="clock" class="mono"></span></span>
+  <span class="muted">Playback:</span>
+  <button class="btn" id="play">⏸ Pause</button>
+  <button class="btn sp on" data-s="1">1×</button>
+  <button class="btn sp" data-s="2">2×</button>
+  <button class="btn sp" data-s="4">4×</button>
+</div>
+
+<div class="container">
+  <div class="stats">
+    <div class="stat"><div class="v white" id="s-total">0</div><div class="l">Workers in view (all cameras)</div></div>
+    <div class="stat"><div class="v green" id="s-work">0</div><div class="l">Working</div></div>
+    <div class="stat"><div class="v blue" id="s-walk">0</div><div class="l">Walking</div></div>
+    <div class="stat"><div class="v amber" id="s-idle">0</div><div class="l">Idle</div></div>
+    <div class="stat"><div class="v green" id="s-util">0%</div><div class="l">Utilization (working ÷ tracked time)</div></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="card-h"><span id="main-title">📹 Camera</span><span id="main-meta" style="font-size:11px;color:#64748b"></span></div>
+        <div class="card-b">
+          <div class="view" id="main-view">
+            <img id="main-img" alt="camera frame">
+            <div class="overlay" style="left:10px;bottom:10px" id="main-ov"></div>
+            <div class="overlay" style="right:10px;top:10px" id="main-fps"></div>
+          </div>
+          <div class="scrub">
+            <span class="mono" id="t-now">0:00</span>
+            <input type="range" id="seek" min="0" max="0" value="0">
+            <span class="mono" id="t-end">0:00</span>
+          </div>
+          <div class="tiles" id="tiles"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span>👷 Tracked Workers</span><span style="font-size:11px;color:#64748b">Times are in footage seconds, accumulated up to the current frame</span></div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Worker</th><th>Camera</th><th>Now</th><th>Zone</th><th>Working</th><th>Walking</th><th>Idle</th><th>Utilization</th></tr></thead>
+            <tbody id="workers"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-h"><span>⏱️ Time by Activity</span><span id="ta-total" style="font-size:11px;color:#64748b"></span></div>
+        <div class="card-b" id="activity"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span>📍 Zone Occupancy (now)</span></div>
+        <div class="card-b" id="zones"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span>📋 Events</span><span style="font-size:11px;color:#64748b">Entries, zone and activity changes</span></div>
+        <div class="card-b" id="events"></div>
+      </div>
+      <div class="note">
+        <b>How this demo works.</b> Frames come from the two sample videos (1 frame per second). Boxes are person detections from a YOLOv8n model run offline on those frames (<code>scripts/detect_frames.py</code>). Worker IDs come from a nearest-centroid tracker. Activity is estimated from box motion and zone: fast movement is Walking, a worker in a work zone who is not moving fast is Working, and a worker outside every work zone who is not moving fast is Idle. Zones are rectangles set in the <code>CAMS</code> config in this file. Video 1 is hand-held, so camera shake inflates motion. A fixed CCTV mount and a trained activity model will be more accurate. Worker names are not shown because the footage has no identification.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="detections.js"></script>
+<script>
+/* ---------- Configuration ---------- */
+const FRAME_DIR = "frames/";
+// Zones are rectangles in % of frame. First match on a worker's foot point wins; "rest" is the fallback (non-work) zone.
+const CAMS = [
+  { id:"P", key:"video1", name:"Press Shop", sub:"Sheet handling at press", source:"VID-…WA0001",
+    zones:[ {n:"Press Station",x:0,y:0,w:70,h:55,work:true}, {n:"Sheet Table",x:40,y:55,w:60,h:45,work:true} ],
+    rest:"Feed Side", walk:10, single:false },
+  { id:"B", key:"video2", name:"Bhatti (Furnace)", sub:"Trolley loading area", source:"VID-…WA0002",
+    zones:[ {n:"Bhatti Trolley",x:35,y:30,w:50,h:65,work:true} ],
+    rest:"Furnace Aisle", walk:18, single:true }
+];
+// Per camera: walk = smoothed box-centre speed (% of frame per second) above which a worker counts as Walking;
+// single = camera sees one worker, so every detection joins one track.
+const MAX_MATCH = 30;      // max centroid + height change (% of frame) between frames to keep the same ID
+const MAX_GAP = 8;         // frames a track may disappear and still be re-matched
+const MIN_HITS = 5;        // tracks seen in fewer frames are treated as noise and dropped
+const median = a => { const b=[...a].sort((x,y)=>x-y), m=b.length>>1; return b.length ? (b.length%2 ? b[m] : (b[m-1]+b[m])/2) : 0; };
+
+/* ---------- Offline tracking over the detections ---------- */
+function analyse(cam){
+  const seq = window.DETECTIONS[cam.key];
+  const tracks = []; // {id,last:{cx,cy,frame},hits,obs:[{f,box,cx,cy}]}
+  seq.forEach((fr, f) => {
+    const dets = fr.b.map(b => ({b, cx:b.x+b.w/2, cy:b.y+b.h/2, h:b.h}));
+    const used = new Set();
+    const pairs = [];
+    tracks.forEach((t, ti) => { if (f - t.last.frame > MAX_GAP) return;
+      dets.forEach((d, di) => { const dist = Math.hypot(d.cx-t.last.cx, d.cy-t.last.cy) + Math.abs(d.h-t.last.h)*0.5; if (cam.single || dist <= MAX_MATCH) pairs.push([dist,ti,di]); }); });
+    pairs.sort((a,b)=>a[0]-b[0]);
+    const takenT = new Set();
+    pairs.forEach(([dist,ti,di]) => { if (takenT.has(ti)||used.has(di)) return; takenT.add(ti); used.add(di);
+      const t = tracks[ti], d = dets[di]; t.obs.push({f,box:d.b,cx:d.cx,cy:d.cy}); t.last = {cx:d.cx,cy:d.cy,h:d.h,frame:f}; t.hits++; });
+    dets.forEach((d, di) => { if (used.has(di)) return;
+      tracks.push({last:{cx:d.cx,cy:d.cy,h:d.h,frame:f},hits:1,obs:[{f,box:d.b,cx:d.cx,cy:d.cy}]}); });
+  });
+  const kept = tracks.filter(t => t.hits >= MIN_HITS).sort((a,b)=>a.obs[0].f-b.obs[0].f);
+  kept.forEach((t,i) => t.id = cam.id + "-" + String(i+1).padStart(2,"0"));
+
+  const zoneOf = (b) => { const fx=b.x+b.w/2, fy=Math.min(b.y+b.h,100);
+    for (const z of cam.zones) if (fx>=z.x && fx<=z.x+z.w && fy>=z.y && fy<=z.y+z.h) return {n:z.n,work:z.work};
+    return {n:cam.rest,work:false}; };
+
+  const frames = seq.map(() => []);   // per frame: visible objects
+  kept.forEach(t => t.obs.forEach((o, i) => {
+    const steps = [];
+    for (let k = Math.max(1, i-1); k <= Math.min(t.obs.length-1, i+2); k++) { const a = t.obs[k-1], b = t.obs[k]; steps.push(Math.hypot(b.cx-a.cx,b.cy-a.cy)/(b.f-a.f)); }
+    const speed = median(steps);
+    const z = zoneOf(o.box);
+    const state = speed > cam.walk ? "walking" : (z.work ? "working" : "idle");
+    frames[o.f].push({id:t.id, box:o.box, state, zone:z.n, speed});
+  }));
+
+  // cumulative seconds per track per state, and events
+  const cum = [], events = [], run = {}, memo = {};
+  frames.forEach((objs, f) => {
+    const ev = [];
+    objs.forEach(o => {
+      const r = run[o.id] || (run[o.id] = {working:0,walking:0,idle:0});
+      r[o.state] += 1;
+      const m = memo[o.id];
+      if (!m) ev.push({id:o.id, text:"entered view", detail:o.zone+" · "+o.state});
+      else { if (m.zone !== o.zone) ev.push({id:o.id, text:"moved to "+o.zone, detail:"from "+m.zone});
+             if (m.state !== o.state) ev.push({id:o.id, text:"now "+o.state, detail:o.zone}); }
+      memo[o.id] = {zone:o.zone, state:o.state};
+    });
+    cum.push(JSON.parse(JSON.stringify(run))); events.push(ev);
+  });
+  return {cam, seq, frames, cum, events, ids: kept.map(t=>t.id), n: seq.length, idx: 0};
+}
+
+const S = CAMS.map(analyse);
+let sel = 0, playing = true, speed = 1;
+const fmt = s => Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+const fmtD = s => s>=60 ? Math.floor(s/60)+"m "+(s%60)+"s" : s+"s";
+S.forEach(s => s.seq.forEach(fr => { const i = new Image(); i.src = FRAME_DIR + fr.f; }));  // preload
+
+/* ---------- Rendering ---------- */
+function drawView(view, s, labels){
+  const frame = s.frames[s.idx];
+  const live = new Set(frame.map(o=>o.id));
+  view.querySelectorAll(".box").forEach(b => { if (!live.has(b.dataset.id)) b.remove(); });
+  frame.forEach(o => {
+    let el = view.querySelector('.box[data-id="'+o.id+'"]');
+    if (!el) { el = document.createElement("div"); el.dataset.id = o.id; el.innerHTML = '<span class="lab"></span><span class="zn"></span>'; view.appendChild(el); }
+    el.className = "box " + o.state;
+    el.style.cssText = "left:"+o.box.x+"%;top:"+o.box.y+"%;width:"+o.box.w+"%;height:"+o.box.h+"%;transition-duration:"+(0.9/speed)+"s";
+    if (labels) { el.querySelector(".lab").textContent = o.id+" · "+o.state; el.querySelector(".zn").textContent = o.zone; }
+  });
+}
+function zoneRects(view, cam){
+  view.querySelectorAll(".zone-rect").forEach(e=>e.remove());
+  cam.zones.forEach(z => { const d=document.createElement("div"); d.className="zone-rect";
+    d.style.cssText="left:"+z.x+"%;top:"+z.y+"%;width:"+z.w+"%;height:"+z.h+"%"; d.innerHTML="<span>"+z.n+"</span>"; view.insertBefore(d, view.querySelector("img").nextSibling); });
+}
+
+function buildTiles(){
+  const t = document.getElementById("tiles"); t.innerHTML = "";
+  S.forEach((s,i) => {
+    const d = document.createElement("div"); d.className = "tile"; d.dataset.i = i;
+    d.innerHTML = '<div class="view small"><img alt=""></div><div class="t"><b>'+s.cam.name+'</b><span class="green" id="tc-'+i+'">● 0</span></div>';
+    d.onclick = () => { sel = i; render(true); };
+    t.appendChild(d);
+  });
+  [["Rolling Line","Add footage to connect"],["Loading Bay","Add footage to connect"]].forEach(([n,m]) => {
+    const d = document.createElement("div"); d.className = "tile off";
+    d.innerHTML = '<div class="ph">No sample footage<br>'+m+'</div><div class="t"><b>'+n+'</b><span style="color:#64748b">○ offline</span></div>';
+    t.appendChild(d);
+  });
+}
+
+function render(full){
+  const s = S[sel], mv = document.getElementById("main-view");
+  document.getElementById("main-img").src = FRAME_DIR + s.seq[s.idx].f;
+  if (full) { mv.querySelectorAll(".box").forEach(b=>b.remove()); zoneRects(mv, s.cam); }
+  drawView(mv, s, true);
+  document.getElementById("main-title").textContent = "📹 "+s.cam.name+" – "+s.cam.sub;
+  document.getElementById("main-meta").textContent = "Source: "+s.cam.source+" · 1 frame/sec";
+  document.getElementById("main-ov").innerHTML = "Camera "+(sel+1)+": "+s.cam.name;
+  document.getElementById("main-fps").textContent = s.frames[s.idx].length+" detected";
+  const seek = document.getElementById("seek"); seek.max = s.n-1; seek.value = s.idx;
+  document.getElementById("t-now").textContent = fmt(s.idx); document.getElementById("t-end").textContent = fmt(s.n-1);
+
+  let tot=0,wk=0,wl=0,id=0, W=0,L=0,I=0;
+  S.forEach((c,i) => {
+    const fr = c.frames[c.idx]; tot += fr.length;
+    fr.forEach(o => { if (o.state==="working") wk++; else if (o.state==="walking") wl++; else id++; });
+    Object.values(c.cum[c.idx]).forEach(r => { W+=r.working; L+=r.walking; I+=r.idle; });
+    const tile = document.querySelector('.tile[data-i="'+i+'"]');
+    tile.classList.toggle("active", i===sel);
+    drawView(tile.querySelector(".view"), c, false);
+    tile.querySelector("img").src = FRAME_DIR + c.seq[c.idx].f;
+    document.getElementById("tc-"+i).textContent = "● "+fr.length;
+  });
+  const T = W+L+I;
+  document.getElementById("s-total").textContent = tot;
+  document.getElementById("s-work").textContent = wk; document.getElementById("s-walk").textContent = wl; document.getElementById("s-idle").textContent = id;
+  document.getElementById("s-util").textContent = T ? Math.round(W/T*100)+"%" : "–";
+
+  // worker table
+  const rows = [];
+  S.forEach(c => { const vis = Object.fromEntries(c.frames[c.idx].map(o=>[o.id,o])); const cm = c.cum[c.idx];
+    c.ids.forEach(wid => { const r = cm[wid]; if (!r) return; const tt = r.working+r.walking+r.idle, o = vis[wid];
+      rows.push('<tr><td><b>'+wid+'</b></td><td>'+c.cam.name+'</td><td>'+(o?'<span class="pill '+o.state+'">'+o.state.toUpperCase()+'</span>':'<span class="pill out">OUT OF VIEW</span>')+'</td><td>'+(o?o.zone:"–")+
+        '</td><td class="mono">'+fmtD(r.working)+'</td><td class="mono">'+fmtD(r.walking)+'</td><td class="mono">'+fmtD(r.idle)+
+        '</td><td><span class="mini"><i style="width:'+(tt?Math.round(r.working/tt*100):0)+'%"></i></span>'+(tt?Math.round(r.working/tt*100):0)+'%</td></tr>'); }); });
+  document.getElementById("workers").innerHTML = rows.join("") || '<tr><td colspan="8" style="color:#64748b">No workers tracked yet</td></tr>';
+
+  // time by activity
+  const bar = (label,val,color) => '<div class="row"><div class="top"><span>'+label+'</span><span class="mono">'+fmtD(val)+' · '+(T?Math.round(val/T*100):0)+'%</span></div><div class="track"><i style="width:'+(T?val/T*100:0)+'%;background:'+color+'"></i></div></div>';
+  document.getElementById("activity").innerHTML = bar("Working",W,"#22c55e")+bar("Walking",L,"#3b82f6")+bar("Idle",I,"#f59e0b");
+  document.getElementById("ta-total").textContent = "Tracked: "+fmtD(T);
+
+  // zone occupancy
+  const zc = {};
+  S.forEach(c => { [...c.cam.zones.map(z=>z.n), c.cam.rest].forEach(n => zc[c.cam.name+" · "+n] = 0); c.frames[c.idx].forEach(o => zc[c.cam.name+" · "+o.zone]++); });
+  document.getElementById("zones").innerHTML = Object.entries(zc).map(([k,v]) => '<div class="row"><div class="top"><span>'+k+'</span><b class="'+(v?"green":"")+'">'+v+'</b></div></div>').join("");
+
+  // events (newest first)
+  const evs = [];
+  S.forEach(c => { for (let f=0; f<=c.idx; f++) c.events[f].forEach(e => evs.push({f, c, e})); });
+  evs.sort((a,b)=> b.f-a.f);
+  document.getElementById("events").innerHTML = evs.slice(0,12).map(x => '<div class="ev"><span class="tm">'+fmt(x.f)+'</span><div><b>'+x.e.id+'</b> '+x.e.text+'<small>'+x.c.cam.name+' · '+x.e.detail+'</small></div></div>').join("") || '<div style="color:#64748b;font-size:12px">No events yet</div>';
+}
+
+/* ---------- Playback ---------- */
+let timer;
+function schedule(){ clearInterval(timer); if (playing) timer = setInterval(() => { S.forEach(s => s.idx = (s.idx+1) % s.n); render(); }, 1000/speed); }
+document.getElementById("play").onclick = e => { playing = !playing; e.target.textContent = playing ? "⏸ Pause" : "▶ Play"; schedule(); };
+document.querySelectorAll(".sp").forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll(".sp").forEach(x=>x.classList.toggle("on", x===b)); schedule(); render(); });
+document.getElementById("seek").oninput = e => { const s = S[sel]; s.idx = +e.target.value; render(); };
+function clock(){ const n = new Date(); document.getElementById("clock").textContent = n.toLocaleTimeString("en-GB"); document.getElementById("date").textContent = n.toLocaleDateString("en-GB",{weekday:"long",year:"numeric",month:"long",day:"numeric"}); }
+setInterval(clock,1000); clock();
+
+buildTiles(); render(true); schedule();
+</script>
+</body>
+</html>
